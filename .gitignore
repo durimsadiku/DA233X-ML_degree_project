@@ -161,3 +161,8 @@ cython_debug/
 
 # Project-specific
 *.wav
+transcriptions/train/*.txt
+transcriptions/test/*.txt
+transcriptions/val/*.txt
+*.zip
+.vscode
