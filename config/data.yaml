@@ -1,0 +1,69 @@
+clean_dirs:
+  - "clean_trainset_56spk_wav"
+  - "clean_trainset_28spk_wav"
+  - "clean_testset_wav"
+
+noisy_dirs:
+  - "noisy_trainset_56spk_wav"
+  - "noisy_trainset_28spk_wav"
+  - "noisy_testset_wav"
+
+transcription_dirs:
+  - "trainset_56spk_txt"
+  - "trainset_28spk_txt"
+  - "testset_txt"
+
+target_clean_dir: "data/clean"
+target_noisy_dir: "data/noisy"
+target_transcription_dir: "transcriptions"
+
+val_speakers:
+  - "p279"
+  - "p227"
+  - "p282"
+  - "p277"
+  - "p241"
+  - "p247"
+  - "p249"
+  - "p264"
+  - "p363"
+  - "p347"
+  - "p361"
+  - "p351"
+
+audio:
+  target_sr: 16000
+  resampling_method: "sinc_interp_kaiser"
+  lowpass_width: 128
+
+data_normalizer_dir: "fitted_normalizers"
+
+stft_parameters:
+  n_fft: 512
+  hop_length: 256
+  window_length: 512
+  window_function: hann
+  power: null
+
+mag_comp_parameters:
+  power: 1.0
+  c: 0.5
+
+log_comp_parameters:
+  power: 2.0
+  c: 1.0
+  epsilon: 1.0
+
+mel_scale_parameters:
+  power: 2.0
+  n_mels: 100
+  n_stft: 257
+  f_min: 0
+  f_max: 8000
+  norm: "slaney"
+  mel_scale: "slaney"
+  epsilon: 0.0000000001
+
+min_max_range:
+  min: 0
+  max: 1
