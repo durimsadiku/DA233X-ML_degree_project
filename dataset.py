@@ -69,14 +69,6 @@ def custom_collate_fn(batch: tuple[list[torch.Tensor], list[torch.Tensor]] | \
         noisy_feature, noisy_phase = extract_magnitude_phase(noisy_complex)
         lengths_batch.append(clean_feature.size(-1))
         
-        if feature_transforms:
-            clean_feature = feature_transforms(clean_feature)
-            noisy_feature = feature_transforms(noisy_feature)
-        
-        if feature_scaler:
-            clean_feature = feature_scaler.transform(clean_feature)
-            noisy_feature = feature_scaler.transform(noisy_feature)
-        
         clean_batch.append(clean_feature.transpose(-1, -2))
         noisy_batch.append(noisy_feature.transpose(-1, -2))
 
@@ -88,6 +80,14 @@ def custom_collate_fn(batch: tuple[list[torch.Tensor], list[torch.Tensor]] | \
     clean_batch = torch.nn.utils.rnn.pad_sequence(clean_batch, batch_first=True, padding_value=0.0).transpose(-1, -2).unsqueeze(1)
     noisy_batch = torch.nn.utils.rnn.pad_sequence(noisy_batch, batch_first=True, padding_value=0.0).transpose(-1, -2).unsqueeze(1)
     lengths_batch = torch.tensor(lengths_batch)
+    
+    if feature_transforms is not None:
+        clean_batch = feature_transforms(clean_batch)
+        noisy_batch = feature_transforms(noisy_batch)
+        
+    if feature_scaler is not None:
+        clean_batch = feature_scaler.transform(clean_batch)
+        noisy_batch = feature_scaler.transform(noisy_batch)
     
     if reconstruct_signal:
         return clean_batch, noisy_batch, lengths_batch, clean_phase_batch, noisy_phase_batch, norm_factors, file_names
