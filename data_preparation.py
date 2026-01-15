@@ -45,8 +45,8 @@ def prepare_dataset(original_clean_dirs: list,
         
         current_speaker = ""
         for file_name in file_list:
-            if file_name.split(".")[-1] != "txt":
-                print("Skipping non-txt file:", file_name)
+            if file_name.split(".")[-1] != "wav":
+                print("Skipping non-wav file:", file_name)
                 continue
             
             speaker_id = file_name.split("_")[0]
@@ -144,8 +144,8 @@ def main():
     config = load_config(args.config)
     
     # Directories from config file
-    clean_data_dirs = config["clean_data_dirs"]
-    noisy_data_dirs = config["noisy_data_dirs"]
+    clean_data_dirs = config["clean_dirs"]
+    noisy_data_dirs = config["noisy_dirs"]
     transcription_dirs = config["transcription_dirs"]
     
     target_clean_dir = config.get("target_clean_dir", "data/clean")
@@ -154,7 +154,7 @@ def main():
     datasplit_dirs = ["train", "val", "test"]
     
     # validation speakers list
-    val_speakers_list = config.get("validation_speakers", None)
+    val_speakers_list = config["val_speakers"]
     
     audio_config = config.get("audio", {})
     

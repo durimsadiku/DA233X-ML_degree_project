@@ -1,15 +1,12 @@
 clean_dirs:
-  - "clean_trainset_56spk_wav"
   - "clean_trainset_28spk_wav"
   - "clean_testset_wav"
 
 noisy_dirs:
-  - "noisy_trainset_56spk_wav"
   - "noisy_trainset_28spk_wav"
   - "noisy_testset_wav"
 
 transcription_dirs:
-  - "trainset_56spk_txt"
   - "trainset_28spk_txt"
   - "testset_txt"
 
@@ -22,14 +19,6 @@ val_speakers:
   - "p227"
   - "p282"
   - "p277"
-  - "p241"
-  - "p247"
-  - "p249"
-  - "p264"
-  - "p363"
-  - "p347"
-  - "p361"
-  - "p351"
 
 audio:
   target_sr: 16000
