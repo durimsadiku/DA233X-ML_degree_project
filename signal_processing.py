@@ -1,4 +1,3 @@
-import torch.nn as nn
 import torch
 from torchaudio.transforms import MelScale, InverseMelScale
 
@@ -9,6 +8,10 @@ def extract_magnitude_phase(complex_spectrogram: torch.Tensor) -> tuple[torch.Te
 
 def reconstruct_complex_spectrogram(magnitude: torch.Tensor, phase: torch.Tensor) -> torch.Tensor:
     return magnitude * torch.exp(1j * phase)
+
+
+def compute_stft_padding(valid_lengths: torch.Tensor, hop_length: int = 256) -> torch.Tensor:
+    return valid_lengths // hop_length + 1
 
 def magnitude_compression(magnitude: torch.Tensor, power: float = 1.0, c: float = 1.0) -> torch.Tensor:
     """Compress magnitude spectrum using power-law compression. A good value is c = 0.3 or 0.5.
