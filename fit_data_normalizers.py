@@ -8,20 +8,20 @@ from utils import load_config
 from signal_processing import magnitude_compression, logarithmic_compression, log_mel_scale_transform
 from functools import partial
 import warnings
+warnings.filterwarnings("ignore", module="torchaudio") # included because of torchaudio warnings cluttering terminal window
 
 def create_dataloader(dataset, stft_transform, feature_transform) -> DataLoader:
     collate_fn = partial(custom_collate_fn,
                          stft_transform=stft_transform, 
-                         feature_transforms=feature_transform,
-                         feature_scaler=None,
+                         feature_transform=feature_transform,
                          reconstruct_signal=False)
+    
     dataloader = DataLoader(dataset=dataset,
-                            batch_size=8,
+                            batch_size=16,
                             shuffle=False,
                             num_workers=4,
                             collate_fn=collate_fn # type: ignore
-                            ) 
-    
+                            )
     return dataloader
 
 def fit_normalizer(dataloader: DataLoader, normalizer: ZScoreNormalizer | MinMaxScaler, normalizer_save_path: str) -> None:
@@ -30,7 +30,6 @@ def fit_normalizer(dataloader: DataLoader, normalizer: ZScoreNormalizer | MinMax
     pass
 
 def main():
-    warnings.filterwarnings("ignore") # included because of torchaudio warnings cluttering terminal window
     parser = argparse.ArgumentParser(
         description="Fit data normalizers to training data"
     )
@@ -43,11 +42,11 @@ def main():
     
     parser.add_argument(
         "--run",
-        choices=["power-law", "log", "mel", "all"],
+        choices=["mag_comp", "log", "mel", "all"],
         required=True,
         nargs="+",
         default=None,
-        help="Choose which compression methods to fit normalizers with (passing multiple values is possible): [power-law, log, mel, all]"
+        help="Choose which compression methods to fit normalizers with (passing multiple values is possible): [mag_comp, log, mel, all]"
     )
     
     args = parser.parse_args()
@@ -62,11 +61,11 @@ def main():
     data_normalizer_dir = config.get("data_normalizer_dir", "fitted_normalizers")
     
     stft_params = config.get("stft_parameters", {})
-    power_law_params = config.get("mag_comp_parameters", {})
+    mag_comp_params = config.get("mag_comp_parameters", {})
     log_comp_params = config.get("log_comp_parameters", {})
     mel_scale_params = config.get("mel_scale_parameters", {})
     
-    for norm_dir in ["power_law", "log", "mel"]:
+    for norm_dir in ["mag_comp", "log", "mel"]:
         os.makedirs(os.path.join(data_normalizer_dir, norm_dir), exist_ok=True)
     
     min_max_range = config.get("min_max_range", {})
@@ -79,29 +78,29 @@ def main():
                                        sr=sr,
                                        reconstruct_signals=False)
     
-    stft_transform = Spectrogram(n_fft=stft_params["n_fft"],
-                                 win_length=stft_params["window_length"],
-                                 hop_length=stft_params["hop_length"],
-                                 power=stft_params["power"])
-    
     arg_run = args.run
     
-    if "power-law" in arg_run or "all" in arg_run:
-        print("Fitting normalizers with power-law compressed spectrograms...\n")
-        power_law_fitted_z_score_path = os.path.join(data_normalizer_dir, "power_law", f"z_score_c_{power_law_params["c"]}.pt")
-        power_law_fitted_min_max_path = os.path.join(data_normalizer_dir, "power_law", f"min_max_scaler_min_{min_max_range["min"]}_max_{min_max_range["max"]}_c_{power_law_params["c"]}.pt")
+    if "mag_comp" in arg_run or "all" in arg_run:
+        print("Fitting normalizers with magnitude compressed spectrograms...\n")
+        mag_comp_fitted_z_score_path = os.path.join(data_normalizer_dir, "mag_comp", f"z_score_c_{mag_comp_params["c"]}.pt")
+        mag_comp_fitted_min_max_path = os.path.join(data_normalizer_dir, "mag_comp", f"min_max_scaler_min_{min_max_range["min"]}_max_{min_max_range["max"]}_c_{mag_comp_params["c"]}.pt")
         
-        mag_com_func = partial(magnitude_compression, power=power_law_params["power"], c=power_law_params["c"])
-        dataloader = create_dataloader(train_dataset, stft_transform, mag_com_func)
+        mag_stft_transform = Spectrogram(n_fft=stft_params["n_fft"],
+                                    win_length=stft_params["window_length"],
+                                    hop_length=stft_params["hop_length"],
+                                    power=mag_comp_params["power"])
+        
+        mag_com_func = partial(magnitude_compression, c=mag_comp_params["c"])
+        mag_dataloader = create_dataloader(train_dataset, mag_stft_transform, mag_com_func)
         
         z_score_normalizer = ZScoreNormalizer(n_features=stft_params["n_fft"] // 2 + 1)
         min_max_scaler = MinMaxScaler(min_max_range["min"], min_max_range["max"])
         
         print("Fitting Z-Score normalizer...")
-        fit_normalizer(dataloader, z_score_normalizer, power_law_fitted_z_score_path)
+        fit_normalizer(mag_dataloader, z_score_normalizer, mag_comp_fitted_z_score_path)
         print("Done!")
         print("Fitting min-max scaler...")
-        fit_normalizer(dataloader, min_max_scaler, power_law_fitted_min_max_path)
+        fit_normalizer(mag_dataloader, min_max_scaler, mag_comp_fitted_min_max_path)
         print("Done!")
         
 
@@ -110,16 +109,22 @@ def main():
         log_comp_fitted_z_score_path = os.path.join(data_normalizer_dir, "log", f"z_score_c_{log_comp_params["c"]}_eps_{log_comp_params["epsilon"]}.pt")
         log_comp_fitted_min_max_path = os.path.join(data_normalizer_dir, "log", f"min_max_scaler_min_{min_max_range["min"]}_max_{min_max_range["max"]}_c_{log_comp_params["c"]}_eps_{log_comp_params["epsilon"]}.pt")
         
-        log_comp_func = partial(logarithmic_compression, power=log_comp_params["power"], c=log_comp_params["c"], epsilon=log_comp_params["epsilon"])
-        dataloader = create_dataloader(train_dataset, stft_transform, log_comp_func)
+        log_stft_transform = Spectrogram(n_fft=stft_params["n_fft"],
+                                    win_length=stft_params["window_length"],
+                                    hop_length=stft_params["hop_length"],
+                                    power=log_comp_params["power"])
+        
+        log_comp_func = partial(logarithmic_compression, c=log_comp_params["c"], epsilon=log_comp_params["epsilon"])
+        log_dataloader = create_dataloader(train_dataset, log_stft_transform, log_comp_func)
         
         z_score_normalizer = ZScoreNormalizer(n_features=stft_params["n_fft"] // 2 + 1)
         min_max_scaler = MinMaxScaler(min_max_range["min"], min_max_range["max"])
+        
         print("Fitting Z-Score normalizer...")
-        fit_normalizer(dataloader, z_score_normalizer, log_comp_fitted_z_score_path)
+        fit_normalizer(log_dataloader, z_score_normalizer, log_comp_fitted_z_score_path)
         print("Done!")
         print("Fitting min-max scaler...")
-        fit_normalizer(dataloader, min_max_scaler, log_comp_fitted_min_max_path)
+        fit_normalizer(log_dataloader, min_max_scaler, log_comp_fitted_min_max_path)
         print("Done!\n")
     
     if "mel" in arg_run or "all" in arg_run:
@@ -133,18 +138,22 @@ def main():
                               n_stft=mel_scale_params["n_stft"],
                               norm=mel_scale_params["norm"],
                               mel_scale=mel_scale_params["mel_scale"])
-        log_mel_func = partial(log_mel_scale_transform, mel_scaler=mel_scaler, power=mel_scale_params["power"], epsilon=mel_scale_params["epsilon"])
         
+        mel_stft_transform = Spectrogram(n_fft=stft_params["n_fft"],
+                                        win_length=stft_params["window_length"],
+                                        hop_length=stft_params["hop_length"],
+                                        power=mel_scale_params["power"])
+        #log_mel_func = partial(log_mel_scale_transform, mel_scaler=mel_scaler, epsilon=mel_scale_params["epsilon"])
+        mel_dataloader = create_dataloader(train_dataset, mel_stft_transform, mel_scaler)
         z_score_normalizer = ZScoreNormalizer(n_features=mel_scale_params["n_mels"])
         min_max_scaler = MinMaxScaler(min_max_range["min"], min_max_range["max"])
         
-        dataloader = create_dataloader(train_dataset, stft_transform, log_mel_func)
         print("Fitting Z-Score normalizer...")
-        fit_normalizer(dataloader, z_score_normalizer, mel_scale_fitted_z_score_path)
+        fit_normalizer(mel_dataloader, z_score_normalizer, mel_scale_fitted_z_score_path)
         print("Done!")
         print("Fitting min-max scaler...")
         
-        fit_normalizer(dataloader, min_max_scaler, mel_scale_fitted_min_max_path)
+        fit_normalizer(mel_dataloader, min_max_scaler, mel_scale_fitted_min_max_path)
         print("Done!\n")
         pass
     

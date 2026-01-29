@@ -32,7 +32,7 @@ class MinMaxScaler:
         data = data.squeeze(1)
         
         mask = torch.arange(T)[None, :] < lengths[:, None]
-        flattened = data.permute(0, 2, 1)[mask].reshape(-1, F)
+        flattened = data.permute(0, 2, 1)[mask]
         return flattened
     
     def to(self, new_device: str) -> None:
@@ -103,7 +103,7 @@ class MinMaxScaler:
         self.clean_min = state["clean_min"]
         self.clean_max = state["clean_max"]        
         self._is_fitted = True
-    
+        self.to(device)
 
 class ZScoreNormalizer:
     def __init__(self, n_features: int = 257, device: str = "cpu"):
@@ -112,11 +112,11 @@ class ZScoreNormalizer:
         
         self.device = device
 
-        self.noisy_mean = torch.zeros(n_features)
-        self.noisy_std = torch.zeros(n_features)
+        self.noisy_mean = torch.zeros(n_features, dtype=torch.float64)
+        self.noisy_std = torch.zeros(n_features, dtype=torch.float64)
                 
-        self.clean_mean = torch.zeros(n_features)
-        self.clean_std = torch.zeros(n_features)
+        self.clean_mean = torch.zeros(n_features, dtype=torch.float64)
+        self.clean_std = torch.zeros(n_features, dtype=torch.float64)
         
         self._is_fitted = False
         
@@ -130,7 +130,7 @@ class ZScoreNormalizer:
         data = data.squeeze(1)
         
         mask = torch.arange(T)[None, :] < lengths[:, None]
-        flattened = data.permute(0, 2, 1)[mask].reshape(-1, F)
+        flattened = data.permute(0, 2, 1)[mask]
         return flattened
     
     def to(self, device: str) -> None:
@@ -174,10 +174,10 @@ class ZScoreNormalizer:
         self.clean_mean = clean_sum / feature_count
         self.clean_std = torch.sqrt(clean_squared_sum / feature_count - self.clean_mean.square())
         
-        self.noisy_mean = self.noisy_mean.view(1, 1, -1, 1)
-        self.noisy_std = self.noisy_std.view(1, 1, -1, 1)
-        self.clean_mean = self.clean_mean.view(1, 1, -1, 1)
-        self.clean_std = self.clean_std.view(1, 1, -1, 1)
+        self.noisy_mean = self.noisy_mean.view(1, 1, -1, 1).to(torch.float32)
+        self.noisy_std = self.noisy_std.view(1, 1, -1, 1).to(torch.float32)
+        self.clean_mean = self.clean_mean.view(1, 1, -1, 1).to(torch.float32)
+        self.clean_std = self.clean_std.view(1, 1, -1, 1).to(torch.float32)
         self._is_fitted = True
         
     def _transform_function(self, data: torch.Tensor, mean: torch.Tensor, std: torch.Tensor) -> torch.Tensor:
@@ -219,20 +219,23 @@ class ZScoreNormalizer:
         self.clean_mean = state["clean_mean"]
         self.clean_std = state["clean_std"]
         self._is_fitted = True
-        
+        self.to(device)
 
 class OnlineZScore:
     def __init__(self, n_features: int = 257) -> None:
         self.n_features = n_features
 
     def _transform_function(self, data: torch.Tensor, mask: torch.Tensor):
-        N = mask.sum().clamp(min=1)
+        N = mask.sum(dim=-1, keepdim=True).clamp(min=1)
+        
         data_mean = data.sum(dim=-1, keepdim=True) / N
-        data_std = torch.sqrt(((data - data_mean) ** 2 * mask) / N)
+        
+        data_std = torch.sqrt(((data - data_mean) ** 2 * mask).sum(dim=-1, keepdim=True) / N)
+        
         data_transformed = (data - data_mean) / data_std * mask
         return data_transformed
     
-    def transform(self,noisy_data: torch.Tensor, clean_data: torch.Tensor | None,  lengths: torch.Tensor) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    def transform(self,noisy_data: torch.Tensor, clean_data: torch.Tensor | None,  lengths: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor | None]:
         noisy_transformed = None
         clean_transformed = None
         
