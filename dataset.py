@@ -4,6 +4,7 @@ from utils import read_audio_file
 import os
 from signal_processing import extract_magnitude_phase
 from torchaudio.transforms import Spectrogram
+import random
 
 class CustomAudioDataset(Dataset):
     def __init__(self, 
@@ -11,7 +12,9 @@ class CustomAudioDataset(Dataset):
                 clean_path: str, 
                 sr: int = 16000,
                 load_all_files: bool = False,
-                reconstruct_signals: bool = False) -> None:
+                segment_waveforms: bool = True,
+                segment_size: int = 42956
+                ) -> None:
         
         self.noisy_path = noisy_path
         self.clean_path = clean_path
@@ -24,12 +27,13 @@ class CustomAudioDataset(Dataset):
             self.noisy_wavs = [read_audio_file(os.path.join(self.noisy_path, filename))[0] for filename in self.audio_files]
             self.clean_wavs = [read_audio_file(os.path.join(self.clean_path, filename))[0] for filename in self.audio_files]
         
-        self.reconstruct_signals = reconstruct_signals
+        self.segment_waveforms = segment_waveforms
+        self.segment_size = segment_size
     
     def __len__(self) -> int:
         return len(self.audio_files)
     
-    def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor] | tuple[torch.Tensor, torch.Tensor, torch.Tensor, str]:
+    def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor, int]:
         file_name = self.audio_files[idx]
         
         noisy_file_path = os.path.join(self.noisy_path, file_name)
@@ -49,45 +53,50 @@ class CustomAudioDataset(Dataset):
         noisy_waveform, clean_waveform = noisy_waveform[:, :length], clean_waveform[:, :length]
         
         norm_factor = torch.sqrt(noisy_waveform.size(1) / torch.sum(noisy_waveform**2))
-        
         noisy_waveform, clean_waveform = noisy_waveform * norm_factor, clean_waveform * norm_factor
         
-        if self.reconstruct_signals:
-            return noisy_waveform.squeeze(0), clean_waveform.squeeze(0), norm_factor, file_name
+        if self.segment_waveforms:
+            if noisy_waveform.size(1) > self.segment_size:
+                    max_audio_start = noisy_waveform.size(1) - self.segment_size
+                    audio_start = random.randint(0, max_audio_start)
+                    noisy_waveform = noisy_waveform[:, audio_start: audio_start+self.segment_size]
+                    clean_waveform = clean_waveform[:, audio_start: audio_start+self.segment_size]
+                    length = self.segment_size
+            else:
+                length = noisy_waveform.shape[-1]
+                noisy_waveform = torch.nn.functional.pad(noisy_waveform, (0, self.segment_size - noisy_waveform.size(1)), 'constant')
+                clean_waveform = torch.nn.functional.pad(clean_waveform, (0, self.segment_size - clean_waveform.size(1)), 'constant')
         else:
-            return noisy_waveform.squeeze(0), clean_waveform.squeeze(0)  
+            length = noisy_waveform.shape[-1]
+        return noisy_waveform, clean_waveform, length
 
-def training_collate_fn(batch: tuple[list[torch.Tensor], list[torch.Tensor]]) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    noisy_batch, clean_batch = zip(*batch)
-    lengths_batch = [waveform.shape[-1] for waveform in clean_batch]
+def training_collate_fn(batch: tuple[list[torch.Tensor], list[torch.Tensor], list[int]]) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    noisy_batch, clean_batch, lengths_batch = zip(*batch)
+    #lengths_batch = [waveform.shape[-1] for waveform in clean_batch]
 
     noisy_batch = torch.nn.utils.rnn.pad_sequence(noisy_batch, batch_first=True, padding_value=0.0)
     clean_batch = torch.nn.utils.rnn.pad_sequence(clean_batch, batch_first=True, padding_value=0.0)
     
-
     lengths_batch = torch.tensor(lengths_batch)
     
-    return noisy_batch.unsqueeze(1), clean_batch.unsqueeze(1),  lengths_batch
+    return noisy_batch, clean_batch,  lengths_batch
 
 
 def custom_collate_fn(batch,
                     stft_transform: Spectrogram, 
-                    feature_transform,
-                    reconstruct_signal: bool = False):
+                    feature_transform
+                    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     # First version of collate_fn before feature transforms and normalization was moved to the training loop
-    noisy_batch, clean_batch, lengths_batch, norm_factors, file_names = [], [], [], [], []
+    noisy_batch, clean_batch, lengths_batch = [], [], []
     
-    for item in batch:
-        if reconstruct_signal:
-            noisy_waveform, clean_waveform, norm_factor, file_name = item
-            norm_factors.append(norm_factor)
-            file_names.append(file_name)
-        else:
-            noisy_waveform, clean_waveform = item
+    for items in batch:
+        noisy_waveform, clean_waveform, _ = items
         
         noisy_feature, clean_feature = stft_transform(noisy_waveform), stft_transform(clean_waveform)
-    
-        lengths_batch.append(clean_feature.size(-1))
+        
+        noisy_feature, clean_feature = noisy_feature.squeeze(0), clean_feature.squeeze(0)
+        
+        lengths_batch.append(noisy_feature.size(-1))
         noisy_batch.append(noisy_feature.transpose(-1, -2))
         clean_batch.append(clean_feature.transpose(-1, -2))
         
@@ -100,7 +109,4 @@ def custom_collate_fn(batch,
         noisy_batch = feature_transform(noisy_batch)
         clean_batch = feature_transform(clean_batch)
     
-    if reconstruct_signal:
-        return  noisy_batch, clean_batch, lengths_batch, norm_factors, file_names
-    else:
-        return noisy_batch, clean_batch, lengths_batch
+    return noisy_batch, clean_batch, lengths_batch
