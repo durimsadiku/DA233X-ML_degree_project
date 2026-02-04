@@ -4,13 +4,13 @@ import torch.nn as nn
 class UNet(nn.Module):
     def __init__(self,
                  n_features: int,
-                 base_channels: int = 64, 
-                 depth: int = 4, 
-                 kernel_size: int = 3, 
-                 dilation: int | list = [1, 2, 4, 8], 
-                 bias: bool = False,
-                 downsampling_method: str = "stride",
-                 beta: float = 1.5):
+                 base_channels: int, 
+                 depth: int,
+                 kernel_size: int, 
+                 dilation: int | list, 
+                 bias: bool,
+                 downsampling_method: str,
+                 beta: float):
         super(UNet, self).__init__()
         
         self.n_features = n_features
@@ -48,12 +48,12 @@ class UNet(nn.Module):
                                        out_channels=out_channels, 
                                        kernel_size=kernel_size, 
                                        bias=bias)
-        """
+
         self.bottleneck_2 = BottleNeck(in_channels=out_channels, 
                                        out_channels=out_channels, 
                                        kernel_size=kernel_size, 
                                        bias=bias)
-        """
+
         in_channels = out_channels
         out_channels = in_channels // 2
         
@@ -80,7 +80,8 @@ class UNet(nn.Module):
             skip_connections.append(skip_connection)
   
         x = self.bottleneck_1(x)
-
+        x = self.bottleneck_2(x)
+        
         for decoding_block in self.decoding_blocks:
             skip_connection = skip_connections.pop()
             x = decoding_block(x, skip_connection)
