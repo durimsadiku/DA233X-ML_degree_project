@@ -13,8 +13,7 @@ warnings.filterwarnings("ignore", module="torchaudio") # included because of tor
 def create_dataloader(dataset, stft_transform, feature_transform) -> DataLoader:
     collate_fn = partial(custom_collate_fn,
                          stft_transform=stft_transform, 
-                         feature_transform=feature_transform,
-                         reconstruct_signal=False)
+                         feature_transform=feature_transform)
     
     dataloader = DataLoader(dataset=dataset,
                             batch_size=16,
@@ -76,7 +75,7 @@ def main():
     train_dataset = CustomAudioDataset(clean_path=target_clean_train_dir,
                                        noisy_path=target_noisy_train_dir,
                                        sr=sr,
-                                       reconstruct_signals=False)
+                                       segment_waveforms=False)
     
     arg_run = args.run
     
