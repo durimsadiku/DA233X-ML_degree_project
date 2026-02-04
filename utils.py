@@ -3,6 +3,7 @@ import yaml
 import json
 import torchaudio
 import torch
+import random
 
 def read_audio_file(file_path: str) -> tuple[torch.Tensor, int]:
     waveform, sr = torchaudio.load(file_path)
@@ -52,8 +53,8 @@ def load_config(path: str):
 def set_seed(seed: int) -> None:
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
-    torch.backends.cudnn.benchmark = False
-
+    random.seed(seed)
+    
 def save_checkpoint(path: str,
                     model: torch.nn.Module,
                     optimizer: torch.optim.Optimizer | None = None,
