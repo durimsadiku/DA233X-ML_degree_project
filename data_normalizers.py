@@ -67,16 +67,16 @@ class MinMaxScaler:
     def _inverse_transform_function(self, scaled_data: torch.Tensor, data_min, data_max) -> torch.Tensor:
         return data_min + (scaled_data - self.min_val) * (data_max - data_min) / (self.max_val - self.min_val)
     
-    def transform(self, noisy_data: torch.Tensor | None, clean_data: torch.Tensor | None, lengths: torch.Tensor | None = None) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    def transform(self, noisy_data: torch.Tensor, clean_data: torch.Tensor | None, lengths: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor | None]:
         self._check_fitted()
-        noisy_transformed = self._transform_function(noisy_data, self.noisy_min, self.noisy_max) if noisy_data is not None else None
+        noisy_transformed = self._transform_function(noisy_data, self.noisy_min, self.noisy_max)
         clean_transformed = self._transform_function(clean_data, self.clean_min, self.clean_max) if clean_data is not None else None
         return (noisy_transformed, clean_transformed)
     
-    def inverse_transform(self, noisy_scaled: torch.Tensor | None, clean_scaled: torch.Tensor | None) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    def inverse_transform(self, noisy_scaled: torch.Tensor, clean_scaled: torch.Tensor | None) -> tuple[torch.Tensor, torch.Tensor | None]:
         self._check_fitted()
         
-        noisy_data = self._inverse_transform_function(noisy_scaled, self.noisy_min, self.noisy_max) if noisy_scaled is not None else None
+        noisy_data = self._inverse_transform_function(noisy_scaled, self.noisy_min, self.noisy_max)
         clean_data = self._inverse_transform_function(clean_scaled, self.clean_min, self.clean_max) if clean_scaled is not None else None
         return (noisy_data, clean_data)
     
@@ -186,15 +186,15 @@ class ZScoreNormalizer:
     def _inverse_transform_function(self, scaled_data: torch.Tensor, mean: torch.Tensor, std: torch.Tensor) -> torch.Tensor:
         return scaled_data * std + mean
     
-    def transform(self, noisy_data: torch.Tensor | None, clean_data: torch.Tensor | None, lengths: torch.Tensor | None = None) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    def transform(self, noisy_data: torch.Tensor, clean_data: torch.Tensor | None, lengths: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor | None]:
         self._check_fitted()
-        noisy_transformed =  self._transform_function(noisy_data, self.noisy_mean, self.noisy_std) if noisy_data is not None else None
+        noisy_transformed =  self._transform_function(noisy_data, self.noisy_mean, self.noisy_std)
         clean_transformed = self._transform_function(clean_data, self.clean_mean, self.clean_std) if clean_data is not None else None
         return (noisy_transformed, clean_transformed)
         
-    def inverse_transform(self, noisy_transformed: torch.Tensor | None, clean_transformed: torch.Tensor | None) -> tuple[torch.Tensor | None, torch.Tensor | None]:
+    def inverse_transform(self, noisy_transformed: torch.Tensor, clean_transformed: torch.Tensor | None) -> tuple[torch.Tensor, torch.Tensor | None]:
         self._check_fitted()
-        noisy_data = self._inverse_transform_function(noisy_transformed, self.noisy_mean, self.noisy_std) if noisy_transformed is not None else None
+        noisy_data = self._inverse_transform_function(noisy_transformed, self.noisy_mean, self.noisy_std)
         clean_data = self._inverse_transform_function(clean_transformed, self.clean_mean, self.clean_std) if clean_transformed is not None else None
         return (noisy_data, clean_data)
     
@@ -222,8 +222,9 @@ class ZScoreNormalizer:
         self.to(device)
 
 class OnlineZScore:
-    def __init__(self, n_features: int = 257) -> None:
+    def __init__(self, n_features: int = 257, device: str = "cpu") -> None:
         self.n_features = n_features
+        self.device = device
 
     def _transform_function(self, data: torch.Tensor, mask: torch.Tensor):
         N = mask.sum(dim=-1, keepdim=True).clamp(min=1)
@@ -241,7 +242,7 @@ class OnlineZScore:
         
         B, C, F, T = noisy_data.shape
         
-        mask = torch.arange(T).reshape(1, 1, 1, T) < lengths.reshape(B, 1, 1, 1)
+        mask = torch.arange(T, device=self.device).reshape(1, 1, 1, T) < lengths.reshape(B, 1, 1, 1)
         mask = mask.expand(B, C, F, T)
         
         noisy_transformed = self._transform_function(noisy_data, mask)
