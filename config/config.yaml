@@ -1,0 +1,118 @@
+clean_dirs:
+  - "clean_trainset_28spk_wav"
+  - "clean_testset_wav"
+
+noisy_dirs:
+  - "noisy_trainset_28spk_wav"
+  - "noisy_testset_wav"
+
+transcription_dirs:
+  - "trainset_28spk_txt"
+  - "testset_txt"
+
+target_clean_dir: "data/clean"
+target_noisy_dir: "data/noisy"
+target_transcription_dir: "transcriptions"
+
+val_speakers:
+  - "p279"
+  - "p227"
+  - "p282"
+  - "p277"
+
+audio:
+  target_sr: 16000
+  resampling_method: "sinc_interp_kaiser"
+  lowpass_width: 128
+
+data_normalizer_dir: "fitted_normalizers"
+
+stft_parameters:
+  n_fft: 512
+  hop_length: 256
+  window_length: 512
+  window_function: hann
+
+mag_comp_parameters:
+  power: 1.0
+  c: 0.5
+  base_lr: 0.0005613453822251971
+  minmax_lr: 0.0002633389733078523
+  zscore_lr: 0.0004532001138456146
+  onlinez_lr: 0.0006425196158052635
+  fitted_minmax: "fitted_normalizers/mag_comp/min_max_scaler_min_0_max_1_c_0.5.pt"
+  fitted_zscore: "fitted_normalizers/mag_comp/z_score_c_0.5.pt"
+
+log_comp_parameters:
+  power: 1.0
+  c: 0.3
+  epsilon: 1.0
+  base_lr: 0.0007468375695530363
+  minmax_lr: 0.0002583665202914147
+  zscore_lr: 0.0005139835859718352
+  onlinez_lr: 0.0008078890383420326
+  fitted_minmax: fitted_normalizers/log/min_max_scaler_min_0_max_1_c_0.3_eps_1.0.pt
+  fitted_zscore: fitted_normalizers/log/z_score_c_0.3_eps_1.0.pt
+
+mel_scale_parameters:
+  power: 1.0
+  n_mels: 80
+  n_stft: 257
+  sr: 16000
+  f_min: 0
+  f_max: 8000
+  norm: "slaney"
+  mel_scale: "slaney"
+  epsilon: 0.00001
+  base_lr: 0.00038424463438704447
+  minmax_lr: 0.0008143721680703133
+  zscore_lr: 0.0006611687712702003
+  onlinez_lr: 0.0004406218268294186
+  fitted_minmax: "fitted_normalizers/mel/min_max_scaler_min_0_max_1_nmels_80_mel_scale_slaney.pt"
+  fitted_zscore: "fitted_normalizers/mel/z_score_nmels_80_mel_scale_slaney.pt"
+
+mel_vocoder_parameters:
+  power: 1.0
+  n_mels: 80
+  n_fft: 1024
+  sr: 16000
+  hop_length: 256
+  window_length: 1024
+  n_stft: 513
+  f_min: 0
+  f_max: 8000
+  norm: "slaney"
+  mel_scale: "slaney"
+  epsilon: 0.00001
+  fitted_minmax: fitted_normalizers/mel_vocoder/min_max_scaler_min_0_max_1_nmels_80_mel_scale_slaney.pt
+  fitted_zscore: fitted_normalizers/mel_vocoder/z_score_nmels_80_mel_scale_slaney.pt
+  base_lr: 0.00038424463438704447
+  minmax_lr: 0.0008143721680703133
+  zscore_lr: 0.0006611687712702003
+  onlinez_lr: 0.0004406218268294186
+  
+
+  
+min_max_range:
+  min: 0
+  max: 1
+
+model_parameters:
+  base_channels: 64
+  depth: 4
+  kernel_size: 3
+  dilation: [1, 2, 2, 4, 4, 8, 8]
+  bias: False
+  downsampling_method: "stride"
+  beta: 1.5
+
+training_parameters:
+  max_epochs: 50
+  seed: 69
+  batch_size: 16
+  lr_reduction_factor: 0.5
+  patience: 5
+  threshold: 0.005
+  segment_size: 42956
+
+checkpoint_dir: null
